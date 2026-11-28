@@ -719,11 +719,19 @@ fun FlowPage(
                         }
                     }
 
-                    // Reading insights: title-card exposure in the unread flow
-                    // (the natural "decide what to read" surface). The recorder
+                    // Reading insights: title-card exposure in the unread flow and
+                    // Top picks (the "decide what to read" surfaces). The recorder
                     // enforces the >=1s visible-before-counting rule; positions
-                    // feed the position-bias feature at training time.
-                    if (filterState.filter.isUnread()) {
+                    // feed the position-bias feature at training time. Top picks
+                    // positions follow the model's ranking, so those impressions
+                    // are tagged to keep them separable.
+                    if (filterState.filter.hidesRead()) {
+                        val impressionContext =
+                            if (filterState.filter.isTopPicks()) {
+                                ReadingEventContext.IMPRESSION_SOURCE_TOP_PICKS
+                            } else {
+                                null
+                            }
                         LaunchedEffect(listState) {
                             snapshotFlow {
                                 listState.layoutInfo.visibleItemsInfo
@@ -748,6 +756,7 @@ fun FlowPage(
                                                             articleId = id,
                                                             feedId = it.articleWithFeed.feed.id,
                                                             position = index,
+                                                            context = impressionContext,
                                                         )
                                                     }
                                             }
