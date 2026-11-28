@@ -86,7 +86,7 @@ constructor(
         // Trained stage A/B models (M2) activate as soon as they exist with a
         // matching feature version; otherwise Tier 0 heuristic constants serve.
         // Weights are decoded once per pass, not per candidate.
-        val openWeights =
+        val clickThroughWeights =
             insightsDao.queryLatestModel(accountId, RankerStage.STAGE_OPEN)
                 ?.takeIf { it.featureVersion == RankFeatures.FEATURE_VERSION }
                 ?.weights?.toModelFloats()
@@ -97,7 +97,7 @@ constructor(
                 ?.weights?.toModelFloats()
                 ?.takeIf { it.size == RankFeatures.DWELL_FEATURE_COUNT }
 
-        val (refined, rest) = scanCandidates(accountId, now, priorByFeed, openWeights, dwellWeights)
+        val (refined, rest) = scanCandidates(accountId, now, priorByFeed, clickThroughWeights, dwellWeights)
 
         // Embeddings tier (M3): when the model is enabled, downloaded, and the
         // user has engagement history, blend content similarity into the
@@ -209,7 +209,7 @@ constructor(
         accountId: Int,
         now: Long,
         priorByFeed: Map<String, FeedPrior>,
-        openWeights: FloatArray?,
+        clickThroughWeights: FloatArray?,
         dwellWeights: FloatArray?,
     ): Pair<List<Candidate>, List<Candidate>> {
         val shallow = ArrayList<UnreadArticleShallow>()
@@ -238,7 +238,7 @@ constructor(
                         now = now,
                         accountId = accountId,
                         expectedMs = ExpectedReadTime.estimateFromLengthMs(it.contentLength),
-                        openWeights = openWeights,
+                        clickThroughWeights = clickThroughWeights,
                         dwellWeights = dwellWeights,
                     ),
                 )
@@ -273,7 +273,7 @@ constructor(
                             now,
                             accountId,
                             refinedScore,
-                            openWeights,
+                            clickThroughWeights,
                             dwellWeights,
                         ),
                     )
@@ -291,7 +291,7 @@ constructor(
         now: Long,
         accountId: Int,
         expectedMs: Long,
-        openWeights: FloatArray?,
+        clickThroughWeights: FloatArray?,
         dwellWeights: FloatArray?,
     ): ArticleRank {
         val openRate = priorCalculator.shrunkOpenRate(prior).toFloat()
@@ -304,13 +304,13 @@ constructor(
         // falls back to the Tier 0 formula otherwise — an account whose open
         // model is fitted but whose dwell samples are still under threshold
         // should keep the fitted stage instead of dropping both to Tier 0.
-        val usedOpenModel = openWeights != null
+        val usedClickThroughModel = clickThroughWeights != null
         val usedDwellModel = dwellWeights != null
-        if (usedOpenModel) {
+        if (usedClickThroughModel) {
             // The position feature is zeroed at serving (training-only device
             // against position bias).
-            val xOpen =
-                RankFeatures.openFeatures(
+            val xClickThrough =
+                RankFeatures.clickThroughFeatures(
                     feedOpenRate = openRate,
                     freshness = freshness,
                     expectedMinutes = expectedMinutes,
@@ -319,7 +319,7 @@ constructor(
                 )
             pOpen =
                 RankFeatures
-                    .sigmoid(dot(openWeights, xOpen))
+                    .sigmoid(dot(clickThroughWeights, xClickThrough))
                     .coerceIn(0.01f, 0.95f)
         } else {
             pOpen = (P_OPEN_BASE + P_OPEN_OPEN_RATE * openRate).toFloat().coerceIn(0.02f, 0.9f)
@@ -347,7 +347,7 @@ constructor(
         // double-count it.
         val freshnessGate = (FRESHNESS_WEIGHT * freshness + 1.0 - FRESHNESS_WEIGHT).toFloat()
         val scoreValue =
-            if (usedOpenModel && usedDwellModel) pOpen * predictedMinutes
+            if (usedClickThroughModel && usedDwellModel) pOpen * predictedMinutes
             else pOpen * predictedMinutes * freshnessGate
 
         return ArticleRank(

@@ -36,7 +36,7 @@ import kotlin.math.min
 /**
  * Fits the two-stage ranker on-device from the collected event log (M2):
  *
- * Stage A (open model) — logistic regression over IMPRESSION events, labeled
+ * Stage A (click-through model) — logistic regression over IMPRESSION events, labeled
  * by whether the same article was opened later. Learns title/feed appeal.
  *
  * Stage B (dwell model) — ridge regression over uncensored DWELL events,
@@ -157,11 +157,11 @@ constructor(
         // fit, the cleanup, or the re-rank.
         var fitted = false
         try {
-            if (trainOpenModel(accountId, events, snapshots, now)) fitted = true
+            if (trainClickThroughModel(accountId, events, snapshots, now)) fitted = true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Stage A (open) training failed for account %d", accountId)
+            Timber.tag(TAG).e(e, "Stage A (click-through) training failed for account %d", accountId)
         }
         try {
             if (trainDwellModel(accountId, events, snapshots, now)) fitted = true
@@ -241,7 +241,7 @@ constructor(
             InsightsPriorCalculator.dwellPriorLogOf(engagedOpens, logDwellSum)
     }
 
-    private suspend fun trainOpenModel(
+    private suspend fun trainClickThroughModel(
         accountId: Int,
         events: List<ReadingEvent>,
         snapshots: Map<Long, PriorSnapshot>,
@@ -260,8 +260,8 @@ constructor(
             events.filter {
                 it.type == ReadingEventType.IMPRESSION &&
                     it.feedId != null && it.articleId != null
-            }.takeLast(MAX_OPEN_SAMPLES)
-        if (impressions.size < MIN_OPEN_SAMPLES) return false
+            }.takeLast(MAX_CLICK_THROUGH_SAMPLES)
+        if (impressions.size < MIN_CLICK_THROUGH_SAMPLES) return false
 
         // Attribution window: an open credits only the impression it followed —
         // at most OPEN_ATTRIBUTION_MS later, and never past the article's NEXT
@@ -293,7 +293,7 @@ constructor(
                         ?.any { it.createdAt.time >= imp.createdAt.time && it.createdAt.time <= windowEnd } == true
                 ) 1f else 0f
             features.add(
-                RankFeatures.openFeatures(
+                RankFeatures.clickThroughFeatures(
                     feedOpenRate = snapshots.getValue(imp.id).openRate,
                     freshness = RankFeatures.freshness(articleDate, imp.createdAt.time),
                     expectedMinutes = (expected / 60_000f),
@@ -437,9 +437,9 @@ constructor(
         private const val CONTENT_CHUNK = 50
 
         // Activation thresholds: below these, Tier 0 heuristics keep serving.
-        private const val MIN_OPEN_SAMPLES = 200
+        private const val MIN_CLICK_THROUGH_SAMPLES = 200
         private const val MIN_POSITIVES = 20
-        private const val MAX_OPEN_SAMPLES = 3_000
+        private const val MAX_CLICK_THROUGH_SAMPLES = 3_000
         private const val MIN_DWELL_SAMPLES = 50
         private const val MAX_DWELL_SAMPLES = 500
 

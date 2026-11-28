@@ -29,7 +29,7 @@ object RankFeatures {
     const val DWELL_RATIO_MAX = 3.0
 
     /**
-     * Stage A (open model), dimension 9:
+     * Stage A (click-through model), dimension 9:
      * [bias, feedOpenRate, freshness, expectedNorm, hourSin, hourCos,
      *  weekdaySin, weekdayCos, positionNorm].
      */
@@ -42,7 +42,7 @@ object RankFeatures {
      */
     const val DWELL_FEATURE_COUNT = 8
 
-    fun openFeatures(
+    fun clickThroughFeatures(
         feedOpenRate: Float,
         freshness: Float,
         expectedMinutes: Float,

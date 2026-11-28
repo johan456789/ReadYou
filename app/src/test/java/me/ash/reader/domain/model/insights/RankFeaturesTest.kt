@@ -12,7 +12,7 @@ class RankFeaturesTest {
     @Test
     fun `feature dimensions match the declared constants`() {
         val open =
-            RankFeatures.openFeatures(
+            RankFeatures.clickThroughFeatures(
                 feedOpenRate = 0.3f,
                 freshness = 0.8f,
                 expectedMinutes = 6f,
@@ -39,7 +39,7 @@ class RankFeaturesTest {
         // Shared prefix (bias, feed signal, freshness, expected, hour sin..)
         // must agree for identical inputs so the two stages stay comparable.
         val open =
-            RankFeatures.openFeatures(0.3f, 0.8f, 6f, fixedMillis(), position = 0, zone = zone)
+            RankFeatures.clickThroughFeatures(0.3f, 0.8f, 6f, fixedMillis(), position = 0, zone = zone)
         val dwell = RankFeatures.dwellFeatures(1.1f, 0.8f, 6f, fixedMillis(), zone = zone)
         assertEquals(open[0], dwell[0], 1e-6f)
         assertEquals(open[2], dwell[2], 1e-6f)
@@ -51,7 +51,7 @@ class RankFeaturesTest {
     @Test
     fun `all features stay in a sane bounded range`() {
         val open =
-            RankFeatures.openFeatures(1.5f, 2f, 500f, fixedMillis(), position = 500, zone = zone)
+            RankFeatures.clickThroughFeatures(1.5f, 2f, 500f, fixedMillis(), position = 500, zone = zone)
         for (f in open) {
             assertTrue("feature out of range: $f", f in -2f..2f)
         }
@@ -59,8 +59,8 @@ class RankFeaturesTest {
 
     @Test
     fun `hour features are cyclic without a midnight cliff`() {
-        val beforeMidnight = RankFeatures.openFeatures(0f, 1f, 1f, atUtc("2026-01-01T23:59:00"), 0, zone)
-        val afterMidnight = RankFeatures.openFeatures(0f, 1f, 1f, atUtc("2026-01-02T00:01:00"), 0, zone)
+        val beforeMidnight = RankFeatures.clickThroughFeatures(0f, 1f, 1f, atUtc("2026-01-01T23:59:00"), 0, zone)
+        val afterMidnight = RankFeatures.clickThroughFeatures(0f, 1f, 1f, atUtc("2026-01-02T00:01:00"), 0, zone)
         val distance =
             Math.hypot(
                 (beforeMidnight[4] - afterMidnight[4]).toDouble(),
@@ -71,10 +71,10 @@ class RankFeaturesTest {
 
     @Test
     fun `position normalizes monotonically and saturates`() {
-        val p0 = RankFeatures.openFeatures(0f, 1f, 1f, fixedMillis(), position = 0, zone = zone)[8]
-        val p10 = RankFeatures.openFeatures(0f, 1f, 1f, fixedMillis(), position = 10, zone = zone)[8]
-        val p50 = RankFeatures.openFeatures(0f, 1f, 1f, fixedMillis(), position = 50, zone = zone)[8]
-        val p500 = RankFeatures.openFeatures(0f, 1f, 1f, fixedMillis(), position = 500, zone = zone)[8]
+        val p0 = RankFeatures.clickThroughFeatures(0f, 1f, 1f, fixedMillis(), position = 0, zone = zone)[8]
+        val p10 = RankFeatures.clickThroughFeatures(0f, 1f, 1f, fixedMillis(), position = 10, zone = zone)[8]
+        val p50 = RankFeatures.clickThroughFeatures(0f, 1f, 1f, fixedMillis(), position = 50, zone = zone)[8]
+        val p500 = RankFeatures.clickThroughFeatures(0f, 1f, 1f, fixedMillis(), position = 500, zone = zone)[8]
         assertTrue(p0 < p10 && p10 < p50 && p50 == p500)
     }
 

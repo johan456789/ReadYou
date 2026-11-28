@@ -11,8 +11,8 @@ import java.util.Date
  *
  * The two-stage target is expected engaged minutes:
  *   score = pOpen * predictedMinutes
- * where stage A (pOpen) learns "will this be opened given it is shown" from
- * impressions and stage B (predictedMinutes) learns "how long will the open
+ * where stage A (the click-through model, pOpen) learns "will this be opened
+ * given it is shown" from impressions and stage B (predictedMinutes) learns "how long will the open
  * last" from logged dwell. The product punishes clickbait (high pOpen, low
  * dwell) exactly as intended.
  *

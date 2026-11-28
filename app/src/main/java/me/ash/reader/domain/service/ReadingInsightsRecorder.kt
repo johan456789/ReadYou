@@ -227,7 +227,7 @@ class ReadingInsightsRecorder @Inject constructor(
             // open; entering the pager without one is a swipe. Two-pane layouts
             // keep the detail pane composed, so inferring from prior state
             // would mislabel real list picks as swipes and drop them from
-            // stage-A positives.
+            // click-through (stage A) positives.
             val source =
                 pendingListPick
                     ?.takeIf { (pickedId, at) ->
