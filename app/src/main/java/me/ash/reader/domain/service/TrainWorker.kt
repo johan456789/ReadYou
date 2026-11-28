@@ -257,10 +257,7 @@ constructor(
             }.groupBy { it.articleId!! }
 
         val impressions =
-            events.filter {
-                it.type == ReadingEventType.IMPRESSION &&
-                    it.feedId != null && it.articleId != null
-            }.takeLast(MAX_CLICK_THROUGH_SAMPLES)
+            events.filter(::isClickThroughSample).takeLast(MAX_CLICK_THROUGH_SAMPLES)
         if (impressions.size < MIN_CLICK_THROUGH_SAMPLES) return false
 
         // Attribution window: an open credits only the impression it followed —
@@ -437,6 +434,19 @@ constructor(
         private const val CONTENT_CHUNK = 50
 
         // Activation thresholds: below these, Tier 0 heuristics keep serving.
+        /**
+         * Impressions the click-through model trains on. Top picks impressions are
+         * left out: the model itself chose what Top picks shows and in what order,
+         * so fitting on them would feed its own picks back as evidence. They still
+         * count toward feed priors (a feed whose picks keep being skipped loses
+         * weight there).
+         */
+        internal fun isClickThroughSample(event: ReadingEvent): Boolean =
+            event.type == ReadingEventType.IMPRESSION &&
+                event.feedId != null &&
+                event.articleId != null &&
+                ((event.context ?: 0) and ReadingEventContext.IMPRESSION_SOURCE_TOP_PICKS) == 0
+
         private const val MIN_CLICK_THROUGH_SAMPLES = 200
         private const val MIN_POSITIVES = 20
         private const val MAX_CLICK_THROUGH_SAMPLES = 3_000
