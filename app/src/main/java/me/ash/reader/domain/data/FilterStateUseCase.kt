@@ -120,7 +120,7 @@ constructor(
                 it.copy(
                     feed = feed,
                     group = group,
-                    filter = status?.let { Filter.values.getOrNull(it) } ?: it.filter,
+                    filter = status?.let { Filter.fromIndex(it) } ?: it.filter,
                 )
             }
         }

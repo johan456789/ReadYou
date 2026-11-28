@@ -345,13 +345,12 @@ fun FlowPage(
     }
 
     LaunchedEffect(filterUiState.filter) {
-        val isUnread = filterUiState.filter.isUnread()
-        viewModel.setDeferDbCommits(isUnread)
+        viewModel.setDeferDbCommits(filterUiState.filter.hidesRead())
     }
 
     val navigateUpWithFlushIfUnread = {
         onSearch = false
-        if (filterUiState.filter.isUnread()) {
+        if (filterUiState.filter.hidesRead()) {
             viewModel.setDeferDbCommits(false)
             viewModel.flushDeferredDiffs()
         }
@@ -490,7 +489,17 @@ fun FlowPage(
                             }
                         },
                         actions = {
-                            RYExtensibleVisibility(visible = !filterUiState.filter.isStarred()) {
+                            // Hidden on Top picks: mark-all-read asks for a time range and
+                            // marks every article in the feed/group scope older than it,
+                            // not the list on screen, so it would also clear the unread
+                            // articles that aren't picks.
+                            // TODO: rethink mark-all-read (time-range picker vs. marking
+                            // what's shown) before offering it on Top picks.
+                            RYExtensibleVisibility(
+                                visible =
+                                    !filterUiState.filter.isStarred() &&
+                                        !filterUiState.filter.isTopPicks()
+                            ) {
                                 FeedbackIconButton(
                                     imageVector = Icons.Rounded.DoneAll,
                                     contentDescription = stringResource(R.string.mark_all_as_read),
@@ -635,9 +644,9 @@ fun FlowPage(
                         val targetFilter = targetState.pagerData.filterState
                         val initialFilter = initialState.pagerData.filterState
 
-                        if (targetFilter.filter.index > initialFilter.filter.index) {
+                        if (targetFilter.filter.order > initialFilter.filter.order) {
                             contentTransitionForward
-                        } else if (targetFilter.filter.index < initialFilter.filter.index) {
+                        } else if (targetFilter.filter.order < initialFilter.filter.order) {
                             contentTransitionBackward
                         } else if (
                             targetFilter.group != initialFilter.group ||
@@ -653,7 +662,7 @@ fun FlowPage(
                     val filterState = flowUiState.pagerData.filterState
                     val pagingItems = pager.collectAsLazyPagingItems().also { pagingItems = it }
 
-                    if (markAsReadOnScroll && filterState.filter.isUnread()) {
+                    if (markAsReadOnScroll && filterState.filter.hidesRead()) {
                         LaunchedEffect(listState.isScrollInProgress) {
                             if (!listState.isScrollInProgress) {
                                 val firstItemKey =
@@ -778,7 +787,7 @@ fun FlowPage(
                                                     flowUiState.nextFilterState
                                                 )
 
-                                            filterState.filter.isUnread() &&
+                                            filterState.filter.hidesRead() &&
                                                 pullToSwitchFeed ==
                                                     PullToLoadNextFeedPreference
                                                         .MarkAsReadAndLoadNextFeed ->

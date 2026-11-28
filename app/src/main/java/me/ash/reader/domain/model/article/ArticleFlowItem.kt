@@ -30,15 +30,21 @@ sealed class ArticleFlowItem {
 /**
  * Mapping [ArticleWithFeed] list to [ArticleFlowItem] list.
  */
-fun PagingData<ArticleWithFeed>.mapPagingFlowItem(androidStringsHelper: AndroidStringsHelper): PagingData<ArticleFlowItem> =
-    map {
+fun PagingData<ArticleWithFeed>.mapPagingFlowItem(
+    androidStringsHelper: AndroidStringsHelper,
+    dateSeparators: Boolean = true,
+): PagingData<ArticleFlowItem> {
+    val items = map {
         ArticleFlowItem.Article(it.apply {
+            // Without day headers the item carries the full date itself.
             article.dateString = androidStringsHelper.formatAsString(
                 date = article.date,
-                onlyHourMinute = true
+                onlyHourMinute = dateSeparators
             )
         })
-    }.insertSeparators { before, after ->
+    }
+    if (!dateSeparators) return items.map<ArticleFlowItem.Article, ArticleFlowItem> { it }
+    return items.insertSeparators { before, after ->
         val beforeDate =
             androidStringsHelper.formatAsString(before?.articleWithFeed?.article?.date)
         val afterDate =
@@ -49,3 +55,4 @@ fun PagingData<ArticleWithFeed>.mapPagingFlowItem(androidStringsHelper: AndroidS
             null
         }
     }
+}

@@ -518,6 +518,58 @@ interface ArticleDao {
         accountId: Int, isRead: Boolean, sortAscending: Boolean = false
     ): PagingSource<Int, ArticleWithFeed>
 
+    /**
+     * Top picks: unread articles the rank pass admitted to the For You set
+     * (see InsightsDao.observeForYou), best score first. Optionally scoped to a
+     * group or feed and narrowed by search text.
+     */
+    @Transaction
+    @RewriteQueriesToDropUnusedColumns
+    @Query(
+        """
+        SELECT a.id, a.date, a.title, a.author, a.rawDescription,
+        a.shortDescription, a.fullContent, a.img, a.link, a.feedId,
+        a.accountId, a.isRead, a.isStarred, a.isReadLater, a.updateAt
+        FROM article AS a
+        JOIN article_rank AS r ON r.articleId = a.id AND r.accountId = a.accountId
+        LEFT JOIN feed AS b ON b.id = a.feedId
+        WHERE a.accountId = :accountId
+        AND r.admitted = 1
+        AND a.isRead = 0
+        AND (:groupId IS NULL OR b.groupId = :groupId)
+        AND (:feedId IS NULL OR a.feedId = :feedId)
+        AND (
+            :text IS NULL
+            OR a.title LIKE '%' || :text || '%'
+            OR a.shortDescription LIKE '%' || :text || '%'
+            OR a.fullContent LIKE '%' || :text || '%'
+        )
+        ORDER BY r.score DESC
+        """
+    )
+    fun queryArticleWithFeedWhenIsTopPicks(
+        accountId: Int,
+        groupId: String? = null,
+        feedId: String? = null,
+        text: String? = null,
+    ): PagingSource<Int, ArticleWithFeed>
+
+    @Transaction
+    @Query(
+        """
+        SELECT a.feedId, COUNT(*) AS important
+        FROM article AS a
+        JOIN article_rank AS r ON r.articleId = a.id AND r.accountId = a.accountId
+        WHERE a.accountId = :accountId
+        AND r.admitted = 1
+        AND a.isRead = 0
+        GROUP BY a.feedId
+        """
+    )
+    fun queryImportantCountWhenIsTopPicks(
+        accountId: Int,
+    ): Flow<Map<@MapColumn("feedId") String, @MapColumn("important") Int>>
+
     @Transaction
     @RewriteQueriesToDropUnusedColumns
     @Query(
