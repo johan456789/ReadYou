@@ -89,4 +89,7 @@ object ReadingEventContext {
     const val MARK_SOURCE_LIST = 64
     const val MARK_SOURCE_READER = 128
     const val MARK_SOURCE_SCROLL = 512
+
+    /** IMPRESSION shown in Top picks, whose positions follow the model's own ranking. */
+    const val IMPRESSION_SOURCE_TOP_PICKS = 2048
 }

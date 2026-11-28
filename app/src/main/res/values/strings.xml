@@ -16,6 +16,11 @@
         <item quantity="one">%1$d starred item</item>
         <item quantity="other">%1$d starred items</item>
     </plurals>
+    <string name="top_picks">Top picks</string>
+    <plurals name="top_picks_desc">
+        <item quantity="one">%1$d pick from your unread</item>
+        <item quantity="other">%1$d picks from your unread</item>
+    </plurals>
     <string name="feeds">Feeds</string>
     <string name="syncing">Syncing…</string>
     <string name="loading">Loading…</string>

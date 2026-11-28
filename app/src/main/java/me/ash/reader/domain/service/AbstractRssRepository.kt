@@ -332,6 +332,23 @@ abstract class AbstractRssRepository(
             .queryAllGroupWithFeedAsFlow(accountService.getCurrentAccountId())
             .flowOn(dispatcherIO)
 
+    fun pullTopPicks(
+        groupId: String?,
+        feedId: String?,
+        searchContent: String? = null,
+    ): PagingSource<Int, ArticleWithFeed> =
+        articleDao.queryArticleWithFeedWhenIsTopPicks(
+            accountId = accountService.getCurrentAccountId(),
+            groupId = groupId,
+            feedId = feedId,
+            text = searchContent,
+        )
+
+    fun pullImportantTopPicks(): Flow<Map<String, Int>> =
+        articleDao
+            .queryImportantCountWhenIsTopPicks(accountService.getCurrentAccountId())
+            .flowOn(dispatcherIO)
+
     fun pullArticles(
         groupId: String?,
         feedId: String?,

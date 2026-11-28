@@ -80,7 +80,16 @@ constructor(
                             Pager(
                                     config = PagingConfig(pageSize = 50, enablePlaceholders = false)
                                 ) {
-                                    if (!searchContent.isNullOrBlank()) {
+                                    if (filterState.filter.isTopPicks()) {
+                                        rssService
+                                            .get()
+                                            .pullTopPicks(
+                                                groupId = filterState.group?.id,
+                                                feedId = filterState.feed?.id,
+                                                searchContent =
+                                                    searchContent?.trim()?.ifBlank { null },
+                                            )
+                                    } else if (!searchContent.isNullOrBlank()) {
                                         rssService
                                             .get()
                                             .searchArticles(
@@ -108,7 +117,14 @@ constructor(
                                     }
                                 }
                                 .flow
-                                .map { it.mapPagingFlowItem(androidStringsHelper) }
+                                .map {
+                                    it.mapPagingFlowItem(
+                                        androidStringsHelper,
+                                        // Ranked by score, not date: day headers
+                                        // would fragment the list.
+                                        dateSeparators = !filterState.filter.isTopPicks(),
+                                    )
+                                }
                                 .cachedIn(applicationScope),
                             filterState = filterState,
                         )

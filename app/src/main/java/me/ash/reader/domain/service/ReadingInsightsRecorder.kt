@@ -53,6 +53,8 @@ data class VisibleCard(
     val articleId: String,
     val feedId: String?,
     val position: Int,
+    /** [ReadingEventContext] flags for the surface, e.g. Top picks. */
+    val context: Int? = null,
 )
 
 @Singleton
@@ -103,6 +105,7 @@ class ReadingInsightsRecorder @Inject constructor(
         val sinceWall: Long, // first-visible wall clock: the impression's true createdAt
         val position: Int,
         val feedId: String?,
+        val context: Int?,
     )
 
     private var lastLinkOutUrl: String? = null
@@ -224,7 +227,7 @@ class ReadingInsightsRecorder @Inject constructor(
             // open; entering the pager without one is a swipe. Two-pane layouts
             // keep the detail pane composed, so inferring from prior state
             // would mislabel real list picks as swipes and drop them from
-            // stage-A positives.
+            // click-through (stage A) positives.
             val source =
                 pendingListPick
                     ?.takeIf { (pickedId, at) ->
@@ -374,9 +377,13 @@ class ReadingInsightsRecorder @Inject constructor(
                 val existing = visibleSince[card.articleId]
                 visibleSince[card.articleId] =
                     if (existing == null) {
-                        PendingImpression(elapsed, wall, card.position, card.feedId)
+                        PendingImpression(elapsed, wall, card.position, card.feedId, card.context)
                     } else {
-                        existing.copy(position = card.position, feedId = card.feedId ?: existing.feedId)
+                        existing.copy(
+                            position = card.position,
+                            feedId = card.feedId ?: existing.feedId,
+                            context = card.context,
+                        )
                     }
             }
         }
@@ -408,6 +415,7 @@ class ReadingInsightsRecorder @Inject constructor(
                                     // impression must not postdate its own open.
                                     createdAt = Date(entry.value.sinceWall),
                                     position = entry.value.position,
+                                    context = entry.value.context,
                                 )
                             )
                         }

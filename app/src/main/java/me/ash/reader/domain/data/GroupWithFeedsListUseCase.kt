@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -62,6 +63,7 @@ class GroupWithFeedsListUseCase @Inject constructor(
                     currentJob = when (it.first) {
                         Filter.Unread -> pullUnreadFeeds(useSortOrder = it.second)
                         Filter.Starred -> pullStarredFeeds(useSortOrder = it.second)
+                        Filter.TopPicks -> pullTopPicksFeeds(useSortOrder = it.second)
                         else -> pullAllFeeds(useSortOrder = it.second)
                     }
                 }
@@ -97,17 +99,27 @@ class GroupWithFeedsListUseCase @Inject constructor(
         }
     }
 
-    private fun pullStarredFeeds(useSortOrder: Boolean): Job {
-        val starredCountMap = rssService.get().pullImportant(isStarred = true, isUnread = false)
+    private fun pullStarredFeeds(useSortOrder: Boolean): Job =
+        pullCountedFeeds(
+            rssService.get().pullImportant(isStarred = true, isUnread = false),
+            useSortOrder,
+        )
 
+    private fun pullTopPicksFeeds(useSortOrder: Boolean): Job =
+        pullCountedFeeds(rssService.get().pullImportantTopPicks(), useSortOrder)
+
+    private fun pullCountedFeeds(
+        countMap: Flow<Map<String, Int>>,
+        useSortOrder: Boolean,
+    ): Job {
         return applicationScope.launch {
 
-            feedsFlow.combine(starredCountMap) { groupWithFeedsList, starredCountMap ->
+            feedsFlow.combine(countMap) { groupWithFeedsList, countMap ->
                 val result = mutableListOf<GroupWithFeed>()
                 for (groupItem in groupWithFeedsList) {
 
                     val feedList = groupItem.feeds.fastMap { feed ->
-                        val feedCount = (starredCountMap[feed.id] ?: 0)
+                        val feedCount = (countMap[feed.id] ?: 0)
                         feed.copy(important = feedCount)
                     }
 

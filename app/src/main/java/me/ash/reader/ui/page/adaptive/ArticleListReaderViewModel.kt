@@ -308,7 +308,7 @@ constructor(
     fun changeFilter(filterState: FilterState) {
         val currentFilter = filterStateUseCase.filterStateFlow.value.filter
         val newFilter = filterState.filter
-        if (currentFilter.isUnread() && !newFilter.isUnread()) {
+        if (currentFilter.hidesRead() && newFilter != currentFilter) {
             diffMapHolder.flushDeferredDiffs()
         }
         filterStateUseCase.updateFilterState(
@@ -320,7 +320,7 @@ constructor(
 
     /**
      * Enables deferred DB commits for read state changes.
-     * This prevents articles from immediately disappearing in the Unread filter view.
+     * This prevents articles from immediately disappearing in the Unread / Top picks views.
      */
     fun setDeferDbCommits(defer: Boolean) {
         Timber.tag("ArticleListReaderVM").d("setDeferDbCommits($defer)")

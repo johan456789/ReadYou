@@ -166,6 +166,7 @@ class FeedsViewModel @Inject constructor(
                     currentJob = when (it) {
                         Filter.Unread -> pullUnreadFeeds()
                         Filter.Starred -> pullStarredFeeds()
+                        Filter.TopPicks -> pullTopPicksFeeds()
                         else -> pullAllFeeds()
                     }
                 }
@@ -246,6 +247,19 @@ class FeedsViewModel @Inject constructor(
             starredCountMap.mapLatest {
                 val sum = it.values.sum()
                 androidStringsHelper.getQuantityString(R.plurals.starred_desc, sum, sum)
+            }.flowOn(defaultDispatcher).collect { text ->
+                _feedsUiState.update { it.copy(importantSum = text) }
+            }
+        }
+    }
+
+    private fun pullTopPicksFeeds(): Job {
+        val topPicksCountMap = rssService.get().pullImportantTopPicks()
+
+        return viewModelScope.launch {
+            topPicksCountMap.mapLatest {
+                val sum = it.values.sum()
+                androidStringsHelper.getQuantityString(R.plurals.top_picks_desc, sum, sum)
             }.flowOn(defaultDispatcher).collect { text ->
                 _feedsUiState.update { it.copy(importantSum = text) }
             }
