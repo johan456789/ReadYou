@@ -109,7 +109,7 @@ constructor(
                 val enabled = prefs[PreferencesKey.booleanKey(PreferencesKey.embeddingsEnabled)] ?: false
                 val modelId = prefs[PreferencesKey.stringKey(PreferencesKey.embeddingsModelId)]
                     ?: EmbeddingModelCatalog.preset().id
-                if (enabled) modelId else null
+                if (enabled && !EmbeddingModelCatalog.KILL_SWITCH) modelId else null
             }?.takeIf { modelId ->
                 File(applicationContext.filesDir, "models/$modelId/${EmbeddingsDownloadWorker.MODEL_FILE}").exists()
             }

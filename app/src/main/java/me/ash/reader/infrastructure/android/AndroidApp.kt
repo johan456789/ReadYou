@@ -114,7 +114,7 @@ class AndroidApp : Application(), Configuration.Provider {
                 }
                 .distinctUntilChanged()
                 .collect { (enabled, modelId) ->
-                    if (enabled) {
+                    if (enabled && !EmbeddingModelCatalog.KILL_SWITCH) {
                         EmbeddingsDownloadWorker.enqueue(
                             workManager,
                             modelId ?: EmbeddingModelCatalog.preset().id,
