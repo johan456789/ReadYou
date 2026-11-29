@@ -19,6 +19,8 @@ object EmbeddingModelCatalog {
         val label: String,
         /** UI-facing description (languages + size). */
         val description: String,
+        /** UI-facing download size, e.g. for the mobile-data prompt. */
+        val downloadSize: String = "",
         /** Download URL of the ONNX model file. */
         val modelUrl: String,
         /** sha256 hex of the model file — the download worker verifies it. */
@@ -39,6 +41,7 @@ object EmbeddingModelCatalog {
                 id = "bge-small-zh-v1.5",
                 label = "BGE small zh v1.5",
                 description = "Chinese + English (~25 MB)",
+                downloadSize = "~25 MB",
                 modelUrl = "https://huggingface.co/Xenova/bge-small-zh-v1.5/resolve/main/onnx/model_quantized.onnx",
                 modelSha256 = "15b717c382bcb518ba457b93ea6850ede7f4f1cd8937454aa06972366cd19bcc",
                 vocabUrl = "https://huggingface.co/Xenova/bge-small-zh-v1.5/resolve/main/tokenizer.json",
@@ -57,14 +60,6 @@ object EmbeddingModelCatalog {
                 available = false,
             ),
         )
-
-    /**
-     * Kill switch: embedding is off regardless of the saved embeddingsEnabled
-     * preference. Enabling Topic matching crashed the app on a real device, and
-     * devices that already turned it on keep the preference after the settings UI
-     * was reverted. Flip back once the crash is fixed.
-     */
-    const val KILL_SWITCH = true
 
     fun byId(id: String): Entry? = entries.firstOrNull { it.id == id }
 

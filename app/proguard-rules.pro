@@ -44,3 +44,6 @@
 -dontwarn org.slf4j.impl.StaticLoggerBinder
 
 -keep class me.ash.reader.R$font { *; }
+# ONNX Runtime: its JNI layer looks up Java classes, constructors and fields by
+# name (e.g. TensorInfo.<init>), so R8 must not rename or strip them.
+-keep class ai.onnxruntime.** { *; }
