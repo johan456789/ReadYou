@@ -114,11 +114,11 @@ class AndroidApp : Application(), Configuration.Provider {
                 }
                 .distinctUntilChanged()
                 .collect { (enabled, modelId) ->
-                    val id = modelId ?: EmbeddingModelCatalog.preset().id
                     if (enabled) {
-                        EmbeddingsDownloadWorker.enqueue(workManager, id)
-                    } else {
-                        EmbeddingsDownloadWorker.cancel(workManager, id)
+                        EmbeddingsDownloadWorker.enqueue(
+                            workManager,
+                            modelId ?: EmbeddingModelCatalog.preset().id,
+                        )
                     }
                 }
         }

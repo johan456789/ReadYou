@@ -22,7 +22,6 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.ReportGmailerrorred
-import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -53,16 +52,12 @@ import java.util.Date
 import kotlinx.coroutines.launch
 import me.ash.reader.R
 import me.ash.reader.domain.data.Log
-import me.ash.reader.domain.model.insights.EmbeddingModelCatalog
 import me.ash.reader.domain.service.SyncWorker.Companion.ONETIME_WORK_TAG
 import me.ash.reader.domain.service.SyncWorker.Companion.PERIODIC_WORK_TAG
 import me.ash.reader.infrastructure.preference.OpenLinkPreference
 import me.ash.reader.ui.component.base.Banner
 import me.ash.reader.ui.component.base.DisplayText
 import me.ash.reader.ui.component.base.FeedbackIconButton
-import me.ash.reader.ui.component.base.RYSwitch
-import me.ash.reader.ui.component.base.RadioDialog
-import me.ash.reader.ui.component.base.RadioDialogOption
 import me.ash.reader.ui.component.base.RYDialog
 import me.ash.reader.ui.component.base.RYScaffold
 import me.ash.reader.ui.component.base.Subtitle
@@ -82,12 +77,6 @@ fun TroubleshootingPage(onBack: () -> Unit, viewModel: TroubleshootingViewModel 
     val hapticFeedback = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val uiState = viewModel.troubleshootingUiState.collectAsStateValue()
-    val embeddingsUiState = viewModel.embeddingsUiState.collectAsStateValue()
-    var embeddingModelDialogVisible by remember { mutableStateOf(false) }
-    var mobileDataDialogVisible by remember { mutableStateOf(false) }
-    val toggleEmbeddings = {
-        if (viewModel.toggleEmbeddings()) mobileDataDialogVisible = true
-    }
     var byteArray by remember { mutableStateOf(ByteArray(0)) }
 
     val syncLogList = remember { mutableStateListOf<Log>() }
@@ -193,22 +182,6 @@ fun TroubleshootingPage(onBack: () -> Unit, viewModel: TroubleshootingViewModel 
                         text = stringResource(R.string.reading_insights),
                     )
                     SettingItem(
-                        title = stringResource(R.string.topic_matching),
-                        desc = embeddingsUiState.status.desc(),
-                        onClick = toggleEmbeddings,
-                    ) {
-                        RYSwitch(activated = embeddingsUiState.enabled) { toggleEmbeddings() }
-                    }
-                    SettingItem(
-                        enabled = embeddingsUiState.enabled,
-                        title = stringResource(R.string.embedding_model),
-                        desc =
-                            EmbeddingModelCatalog.byId(embeddingsUiState.modelId)?.let {
-                                "${it.label} · ${it.description}"
-                            },
-                        onClick = { embeddingModelDialogVisible = true },
-                    ) {}
-                    SettingItem(
                         title = stringResource(R.string.export_insights_data),
                         desc = stringResource(R.string.export_insights_data_desc),
                         onClick = { insightsFileLauncher(context, insightsExportLauncher) },
@@ -266,57 +239,6 @@ fun TroubleshootingPage(onBack: () -> Unit, viewModel: TroubleshootingViewModel 
     )
 
     RYDialog(
-        visible = mobileDataDialogVisible,
-        onDismissRequest = { mobileDataDialogVisible = false },
-        icon = { Icon(imageVector = Icons.Outlined.SignalCellularAlt, contentDescription = null) },
-        title = { Text(text = stringResource(R.string.mobile_data_download_title)) },
-        text = {
-            Text(
-                text =
-                    stringResource(
-                        R.string.mobile_data_download_text,
-                        EmbeddingModelCatalog.byId(embeddingsUiState.modelId)?.downloadSize.orEmpty(),
-                    )
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    mobileDataDialogVisible = false
-                    viewModel.enableEmbeddings(downloadOnMobileData = true)
-                }
-            ) {
-                Text(text = stringResource(R.string.download_now))
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = {
-                    mobileDataDialogVisible = false
-                    viewModel.enableEmbeddings(downloadOnMobileData = false)
-                }
-            ) {
-                Text(text = stringResource(R.string.wait_for_wifi))
-            }
-        },
-    )
-
-    RadioDialog(
-        visible = embeddingModelDialogVisible,
-        title = stringResource(R.string.embedding_model),
-        options =
-            EmbeddingModelCatalog.entries.map { entry ->
-                RadioDialogOption(
-                    text = "${entry.label}\n${entry.description}",
-                    selected = entry.id == embeddingsUiState.modelId,
-                    enabled = entry.available,
-                    onClick = { viewModel.selectEmbeddingModel(entry.id) },
-                )
-            },
-        onDismissRequest = { embeddingModelDialogVisible = false },
-    )
-
-    RYDialog(
         visible = uiState.warningDialogVisible,
         onDismissRequest = { viewModel.hideWarningDialog() },
         icon = {
@@ -344,16 +266,6 @@ fun TroubleshootingPage(onBack: () -> Unit, viewModel: TroubleshootingViewModel 
         },
     )
 }
-
-@Composable
-private fun EmbeddingsStatus.desc(): String =
-    when (this) {
-        EmbeddingsStatus.Off -> stringResource(R.string.topic_matching_off_desc)
-        EmbeddingsStatus.WaitingForWifi -> stringResource(R.string.topic_matching_waiting_wifi)
-        is EmbeddingsStatus.Downloading -> stringResource(R.string.topic_matching_downloading, percent)
-        EmbeddingsStatus.Retrying -> stringResource(R.string.topic_matching_retrying)
-        EmbeddingsStatus.Ready -> stringResource(R.string.topic_matching_ready)
-    }
 
 private fun preferenceFileLauncher(
     context: Context,

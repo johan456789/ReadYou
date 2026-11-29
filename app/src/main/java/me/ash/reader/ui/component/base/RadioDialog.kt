@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.BaselineShift
@@ -61,18 +60,16 @@ fun RadioDialog(
                         modifier =
                             Modifier.fillMaxWidth()
                                 .clip(MaterialTheme.shapes.extraLarge)
-                                .selectable(selected = option.selected, enabled = option.enabled) {
+                                .selectable(selected = option.selected) {
                                     option.onClick()
                                     onDismissRequest()
                                 }
-                                .alpha(if (option.enabled) 1f else 0.38f)
                                 .padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(
                             selected = option.selected,
                             onClick = null,
-                            enabled = option.enabled,
                             modifier = Modifier.padding(horizontal = 12.dp),
                         )
                         Text(
@@ -98,7 +95,5 @@ data class RadioDialogOption(
     val text: String = "",
     val style: TextStyle? = null,
     val selected: Boolean = false,
-    /** Disabled options stay visible but greyed out and can't be picked. */
-    val enabled: Boolean = true,
     val onClick: () -> Unit = {},
 )
