@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.ReportGmailerrorred
+import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -83,6 +84,10 @@ fun TroubleshootingPage(onBack: () -> Unit, viewModel: TroubleshootingViewModel 
     val uiState = viewModel.troubleshootingUiState.collectAsStateValue()
     val embeddingsUiState = viewModel.embeddingsUiState.collectAsStateValue()
     var embeddingModelDialogVisible by remember { mutableStateOf(false) }
+    var mobileDataDialogVisible by remember { mutableStateOf(false) }
+    val toggleEmbeddings = {
+        if (viewModel.toggleEmbeddings()) mobileDataDialogVisible = true
+    }
     var byteArray by remember { mutableStateOf(ByteArray(0)) }
 
     val syncLogList = remember { mutableStateListOf<Log>() }
@@ -190,11 +195,9 @@ fun TroubleshootingPage(onBack: () -> Unit, viewModel: TroubleshootingViewModel 
                     SettingItem(
                         title = stringResource(R.string.topic_matching),
                         desc = embeddingsUiState.status.desc(),
-                        onClick = { viewModel.setEmbeddingsEnabled(!embeddingsUiState.enabled) },
+                        onClick = toggleEmbeddings,
                     ) {
-                        RYSwitch(activated = embeddingsUiState.enabled) {
-                            viewModel.setEmbeddingsEnabled(!embeddingsUiState.enabled)
-                        }
+                        RYSwitch(activated = embeddingsUiState.enabled) { toggleEmbeddings() }
                     }
                     SettingItem(
                         enabled = embeddingsUiState.enabled,
@@ -258,6 +261,42 @@ fun TroubleshootingPage(onBack: () -> Unit, viewModel: TroubleshootingViewModel 
                         modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)
                     )
                 }
+            }
+        },
+    )
+
+    RYDialog(
+        visible = mobileDataDialogVisible,
+        onDismissRequest = { mobileDataDialogVisible = false },
+        icon = { Icon(imageVector = Icons.Outlined.SignalCellularAlt, contentDescription = null) },
+        title = { Text(text = stringResource(R.string.mobile_data_download_title)) },
+        text = {
+            Text(
+                text =
+                    stringResource(
+                        R.string.mobile_data_download_text,
+                        EmbeddingModelCatalog.byId(embeddingsUiState.modelId)?.downloadSize.orEmpty(),
+                    )
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    mobileDataDialogVisible = false
+                    viewModel.enableEmbeddings(downloadOnMobileData = true)
+                }
+            ) {
+                Text(text = stringResource(R.string.download_now))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    mobileDataDialogVisible = false
+                    viewModel.enableEmbeddings(downloadOnMobileData = false)
+                }
+            ) {
+                Text(text = stringResource(R.string.wait_for_wifi))
             }
         },
     )

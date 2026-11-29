@@ -1,6 +1,8 @@
 package me.ash.reader.ui.page.settings.troubleshooting
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
@@ -84,6 +86,7 @@ constructor(
                         EmbeddingsUiState(
                             enabled = enabled,
                             modelId = modelId,
+                            downloaded = downloadedModelId == modelId,
                             status =
                                 embeddingsStatus(
                                     enabled = enabled,
@@ -95,10 +98,41 @@ constructor(
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EmbeddingsUiState())
 
-    fun setEmbeddingsEnabled(enabled: Boolean) {
+    private fun setEmbeddingsEnabled(enabled: Boolean) {
         viewModelScope.launch(ioDispatcher) {
             context.dataStore.put(PreferencesKey.embeddingsEnabled, enabled)
         }
+    }
+
+    /**
+     * Turning Topic matching on needs a one-time model download. Off Wi-Fi, ask
+     * first instead of silently waiting: the caller shows the mobile-data dialog.
+     *
+     * @return true when the dialog should be shown (nothing changed yet).
+     */
+    fun toggleEmbeddings(): Boolean {
+        val state = embeddingsUiState.value
+        if (!state.enabled && !state.downloaded && !isOnUnmeteredNetwork()) return true
+        setEmbeddingsEnabled(!state.enabled)
+        return false
+    }
+
+    /** Dialog choice: enable, and download now over mobile data or wait for Wi-Fi. */
+    fun enableEmbeddings(downloadOnMobileData: Boolean) {
+        if (downloadOnMobileData) {
+            EmbeddingsDownloadWorker.enqueue(
+                workManager,
+                embeddingsUiState.value.modelId,
+                allowMetered = true,
+            )
+        }
+        setEmbeddingsEnabled(true)
+    }
+
+    private fun isOnUnmeteredNetwork(): Boolean {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+        return capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
     }
 
     /** Only catalog entries marked available may be written (see [EmbeddingModelCatalog]). */
@@ -156,6 +190,8 @@ sealed interface EmbeddingsStatus {
 data class EmbeddingsUiState(
     val enabled: Boolean = false,
     val modelId: String = EmbeddingModelCatalog.preset().id,
+    /** The selected model's verified files are on disk. */
+    val downloaded: Boolean = false,
     val status: EmbeddingsStatus = EmbeddingsStatus.Off,
 )
 

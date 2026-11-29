@@ -351,6 +351,10 @@
     <string name="topic_matching_retrying">Download failed, retrying</string>
     <string name="topic_matching_ready">On, model ready</string>
     <string name="embedding_model">Model</string>
+    <string name="mobile_data_download_title">Not on Wi-Fi</string>
+    <string name="mobile_data_download_text">Topic matching needs a one-time %1$s model download. Download it now using mobile data, or wait for Wi-Fi?</string>
+    <string name="download_now">Download now</string>
+    <string name="wait_for_wifi">Wait for Wi-Fi</string>
     <string name="invalid_json_file_warning">This file may not be a valid JSON file. Importing it could potentially corrupt the app and result in the loss of current preferences. Are you sure you want to proceed?</string>
     <string name="webview" translatable="false">WebView</string>
     <string name="read_aloud">Read aloud</string>

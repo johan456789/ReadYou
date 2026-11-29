@@ -166,23 +166,33 @@ constructor(
 
         /**
          * Called by the embeddingsEnabled preference observer (and the model
-         * picker after switching). Unique name keyed by model: a re-enable or
-         * a model switch re-downloads; a duplicate request coalesces.
+         * picker after switching). Unique name keyed by model. Wi-Fi only by
+         * default; [allowMetered] is the user's explicit "download now using
+         * mobile data", which replaces a request still waiting for Wi-Fi.
+         * Otherwise a pending or running request is kept, so an app restart
+         * doesn't put a mobile-data download back behind Wi-Fi.
          */
-        fun enqueue(workManager: WorkManager, modelId: String) {
+        fun enqueue(workManager: WorkManager, modelId: String, allowMetered: Boolean = false) {
             workManager.enqueueUniqueWork(
                 uniqueWorkName(modelId),
-                ExistingWorkPolicy.REPLACE,
+                if (allowMetered) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
                 OneTimeWorkRequestBuilder<EmbeddingsDownloadWorker>()
                     .setConstraints(
                         Constraints.Builder()
-                            .setRequiredNetworkType(NetworkType.UNMETERED)
+                            .setRequiredNetworkType(
+                                if (allowMetered) NetworkType.CONNECTED else NetworkType.UNMETERED
+                            )
                             .build()
                     )
                     .setInputData(workDataOf(KEY_MODEL_ID to modelId))
                     .addTag(RankWorker.INSIGHTS_WORK_TAG)
                     .build(),
             )
+        }
+
+        /** Turning Topic matching off drops a download still waiting for Wi-Fi. */
+        fun cancel(workManager: WorkManager, modelId: String) {
+            workManager.cancelUniqueWork(uniqueWorkName(modelId))
         }
     }
 }
