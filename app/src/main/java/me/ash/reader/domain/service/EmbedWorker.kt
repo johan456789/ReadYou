@@ -65,7 +65,7 @@ constructor(
         val enabled =
             applicationContext.dataStore.data
                 .first()[PreferencesKey.booleanKey(PreferencesKey.embeddingsEnabled)] ?: false
-        if (!enabled || EmbeddingModelCatalog.KILL_SWITCH) return
+        if (!enabled) return
 
         val modelId =
             applicationContext.dataStore.data

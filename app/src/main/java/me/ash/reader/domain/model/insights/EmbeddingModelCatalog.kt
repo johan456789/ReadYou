@@ -61,14 +61,6 @@ object EmbeddingModelCatalog {
             ),
         )
 
-    /**
-     * Kill switch: embedding is off regardless of the saved embeddingsEnabled
-     * preference. Enabling Topic matching crashed the app on a real device, and
-     * devices that already turned it on keep the preference after the settings UI
-     * was reverted. Flip back once the crash is fixed.
-     */
-    const val KILL_SWITCH = true
-
     fun byId(id: String): Entry? = entries.firstOrNull { it.id == id }
 
     fun preset(): Entry = entries.first { it.preset }
