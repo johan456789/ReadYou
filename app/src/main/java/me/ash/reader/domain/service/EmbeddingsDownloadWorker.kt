@@ -154,6 +154,16 @@ constructor(
         }
     }
 
+    /** Which network a download request may run on. */
+    enum class Network(val type: NetworkType) {
+        /** Default: the model download waits for an unmetered network. */
+        WIFI_ONLY(NetworkType.UNMETERED),
+        /** The user chose "Download now" over mobile data. */
+        ANY(NetworkType.CONNECTED),
+        /** The model is already verified on disk: only a local re-check + embed. */
+        NONE(NetworkType.NOT_REQUIRED),
+    }
+
     companion object {
         private const val TAG = "EmbeddingsDownload"
         const val MODEL_FILE = "model.onnx"
@@ -166,24 +176,17 @@ constructor(
 
         /**
          * Called by the embeddingsEnabled preference observer (and the model
-         * picker after switching). Unique name keyed by model. Wi-Fi only by
-         * default; [allowMetered] is the user's explicit "download now using
-         * mobile data", which replaces a request still waiting for Wi-Fi.
-         * Otherwise a pending or running request is kept, so an app restart
-         * doesn't put a mobile-data download back behind Wi-Fi.
+         * picker after switching). Unique name keyed by model. A Wi-Fi-only
+         * request keeps a pending or running one, so an app restart doesn't put
+         * a mobile-data download back behind Wi-Fi; the other modes replace a
+         * request still waiting for Wi-Fi.
          */
-        fun enqueue(workManager: WorkManager, modelId: String, allowMetered: Boolean = false) {
+        fun enqueue(workManager: WorkManager, modelId: String, network: Network = Network.WIFI_ONLY) {
             workManager.enqueueUniqueWork(
                 uniqueWorkName(modelId),
-                if (allowMetered) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+                if (network == Network.WIFI_ONLY) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE,
                 OneTimeWorkRequestBuilder<EmbeddingsDownloadWorker>()
-                    .setConstraints(
-                        Constraints.Builder()
-                            .setRequiredNetworkType(
-                                if (allowMetered) NetworkType.CONNECTED else NetworkType.UNMETERED
-                            )
-                            .build()
-                    )
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(network.type).build())
                     .setInputData(workDataOf(KEY_MODEL_ID to modelId))
                     .addTag(RankWorker.INSIGHTS_WORK_TAG)
                     .build(),

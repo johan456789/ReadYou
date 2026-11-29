@@ -116,7 +116,19 @@ class AndroidApp : Application(), Configuration.Provider {
                 .collect { (enabled, modelId) ->
                     val id = modelId ?: EmbeddingModelCatalog.preset().id
                     if (enabled) {
-                        EmbeddingsDownloadWorker.enqueue(workManager, id)
+                        // Already verified on disk: the worker only re-checks the
+                        // files and kicks off local embedding, so it needs no
+                        // network at all (not even mobile data).
+                        val downloaded =
+                            dataStore.data.first()[
+                                PreferencesKey.stringKey(PreferencesKey.embeddingsDownloadedModelId)
+                            ] == id
+                        EmbeddingsDownloadWorker.enqueue(
+                            workManager,
+                            id,
+                            if (downloaded) EmbeddingsDownloadWorker.Network.NONE
+                            else EmbeddingsDownloadWorker.Network.WIFI_ONLY,
+                        )
                     } else {
                         EmbeddingsDownloadWorker.cancel(workManager, id)
                     }

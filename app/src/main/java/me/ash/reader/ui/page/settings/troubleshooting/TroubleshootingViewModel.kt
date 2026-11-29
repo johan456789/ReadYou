@@ -123,7 +123,7 @@ constructor(
             EmbeddingsDownloadWorker.enqueue(
                 workManager,
                 embeddingsUiState.value.modelId,
-                allowMetered = true,
+                EmbeddingsDownloadWorker.Network.ANY,
             )
         }
         setEmbeddingsEnabled(true)
