@@ -45,6 +45,7 @@ constructor(
     @Assisted appContext: Context,
     @Assisted workerParams: WorkerParameters,
     private val workManager: WorkManager,
+    private val accountService: AccountService,
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
@@ -70,7 +71,8 @@ constructor(
 
         return try {
             if (!verify(modelFile, entry.modelSha256)) {
-                downloadTo(entry.modelUrl, modelFile)
+                // The model is ~25 MB; the vocab is small enough not to report.
+                downloadTo(entry.modelUrl, modelFile, reportProgress = true)
                 check(verify(modelFile, entry.modelSha256)) { "sha256 mismatch for ${modelFile.name}" }
             }
             if (!verify(vocabFile, entry.vocabSha256)) {
@@ -85,8 +87,18 @@ constructor(
             Timber.tag(TAG).i("Embedding model %s downloaded and verified", modelId)
 
             // Vectors + rank pass immediately: the user sees the tier working
-            // without waiting for a sync.
-            RankWorker.enqueueNow(workManager, accountId = null)
+            // without waiting for a sync. EmbedWorker enqueues the rank pass.
+            val accountId = accountService.currentAccountIdFlow.value
+            if (accountId != null) {
+                workManager.enqueue(
+                    OneTimeWorkRequestBuilder<EmbedWorker>()
+                        .addTag(RankWorker.INSIGHTS_WORK_TAG)
+                        .setInputData(workDataOf("accountId" to accountId))
+                        .build()
+                )
+            } else {
+                RankWorker.enqueueNow(workManager, accountId = null)
+            }
             Result.success()
         } catch (e: CancellationException) {
             throw e
@@ -104,15 +116,33 @@ constructor(
         return digest.joinToString("") { "%02x".format(it) } == expectedSha256
     }
 
-    private fun downloadTo(url: String, target: File) {
+    private fun downloadTo(url: String, target: File, reportProgress: Boolean = false) {
         val tmp = File(target.parentFile, target.name + ".part")
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.instanceFollowRedirects = true
         connection.connectTimeout = 30_000
         connection.readTimeout = 60_000
         try {
+            val total = connection.contentLengthLong
             connection.inputStream.use { input ->
-                tmp.outputStream().use { output -> input.copyTo(output) }
+                tmp.outputStream().use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    var copied = 0L
+                    var lastPercent = -1
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        copied += read
+                        if (reportProgress && total > 0) {
+                            val percent = (copied * 100 / total).toInt()
+                            if (percent != lastPercent) {
+                                lastPercent = percent
+                                setProgressAsync(workDataOf(KEY_PROGRESS to percent))
+                            }
+                        }
+                    }
+                }
             }
             check(tmp.length() > 0) { "Empty download: $url" }
             check(tmp.renameTo(target)) { "Could not move ${tmp.name} into place" }
@@ -129,26 +159,40 @@ constructor(
         const val MODEL_FILE = "model.onnx"
         const val VOCAB_FILE = "tokenizer.json"
         const val KEY_MODEL_ID = "modelId"
+        /** Model download progress, 0..100, published while running. */
+        const val KEY_PROGRESS = "progress"
+
+        fun uniqueWorkName(modelId: String) = "EMBEDDINGS_DOWNLOAD_$modelId"
 
         /**
          * Called by the embeddingsEnabled preference observer (and the model
-         * picker after switching). Unique name keyed by model: a re-enable or
-         * a model switch re-downloads; a duplicate request coalesces.
+         * picker after switching). Unique name keyed by model. Wi-Fi only by
+         * default; [allowMetered] is the user's explicit "download now using
+         * mobile data", which replaces a request still waiting for Wi-Fi.
+         * Otherwise a pending or running request is kept, so an app restart
+         * doesn't put a mobile-data download back behind Wi-Fi.
          */
-        fun enqueue(workManager: WorkManager, modelId: String) {
+        fun enqueue(workManager: WorkManager, modelId: String, allowMetered: Boolean = false) {
             workManager.enqueueUniqueWork(
-                "EMBEDDINGS_DOWNLOAD_$modelId",
-                ExistingWorkPolicy.REPLACE,
+                uniqueWorkName(modelId),
+                if (allowMetered) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
                 OneTimeWorkRequestBuilder<EmbeddingsDownloadWorker>()
                     .setConstraints(
                         Constraints.Builder()
-                            .setRequiredNetworkType(NetworkType.UNMETERED)
+                            .setRequiredNetworkType(
+                                if (allowMetered) NetworkType.CONNECTED else NetworkType.UNMETERED
+                            )
                             .build()
                     )
                     .setInputData(workDataOf(KEY_MODEL_ID to modelId))
                     .addTag(RankWorker.INSIGHTS_WORK_TAG)
                     .build(),
             )
+        }
+
+        /** Turning Topic matching off drops a download still waiting for Wi-Fi. */
+        fun cancel(workManager: WorkManager, modelId: String) {
+            workManager.cancelUniqueWork(uniqueWorkName(modelId))
         }
     }
 }
