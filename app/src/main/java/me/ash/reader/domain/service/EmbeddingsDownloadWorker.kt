@@ -1,6 +1,7 @@
 package me.ash.reader.domain.service
 
 import android.content.Context
+import androidx.datastore.preferences.core.edit
 import androidx.hilt.work.HiltWorker
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -68,6 +69,24 @@ constructor(
         val modelDir = File(applicationContext.filesDir, "models/$modelId").apply { mkdirs() }
         val modelFile = File(modelDir, MODEL_FILE)
         val vocabFile = File(modelDir, VOCAB_FILE)
+
+        val network =
+            inputData.getString(KEY_NETWORK)?.let { runCatching { Network.valueOf(it) }.getOrNull() }
+                ?: Network.WIFI_ONLY
+        if (network == Network.NONE &&
+            !(verify(modelFile, entry.modelSha256) && verify(vocabFile, entry.vocabSha256))
+        ) {
+            // Queued as a local re-check, but the files are missing or corrupt.
+            // A repair is a real ~25 MB download, so it must not ride on this
+            // unconstrained request: forget the stale "downloaded" mark and
+            // queue the normal Wi-Fi-only download after this one finishes.
+            Timber.tag(TAG).w("Model %s failed verification — repairing over Wi-Fi", modelId)
+            applicationContext.dataStore.edit {
+                it.remove(PreferencesKey.stringKey(PreferencesKey.embeddingsDownloadedModelId))
+            }
+            enqueue(workManager, modelId, Network.WIFI_ONLY, ExistingWorkPolicy.APPEND_OR_REPLACE)
+            return Result.success()
+        }
 
         return try {
             if (!verify(modelFile, entry.modelSha256)) {
@@ -160,7 +179,11 @@ constructor(
         WIFI_ONLY(NetworkType.UNMETERED),
         /** The user chose "Download now" over mobile data. */
         ANY(NetworkType.CONNECTED),
-        /** The model is already verified on disk: only a local re-check + embed. */
+        /**
+         * The model is marked downloaded: only a local re-check + embed. If the
+         * files fail verification the worker hands off to [WIFI_ONLY] instead of
+         * downloading on this unconstrained request.
+         */
         NONE(NetworkType.NOT_REQUIRED),
     }
 
@@ -169,6 +192,7 @@ constructor(
         const val MODEL_FILE = "model.onnx"
         const val VOCAB_FILE = "tokenizer.json"
         const val KEY_MODEL_ID = "modelId"
+        private const val KEY_NETWORK = "network"
         /** Model download progress, 0..100, published while running. */
         const val KEY_PROGRESS = "progress"
 
@@ -181,13 +205,20 @@ constructor(
          * a mobile-data download back behind Wi-Fi; the other modes replace a
          * request still waiting for Wi-Fi.
          */
-        fun enqueue(workManager: WorkManager, modelId: String, network: Network = Network.WIFI_ONLY) {
+        fun enqueue(
+            workManager: WorkManager,
+            modelId: String,
+            network: Network = Network.WIFI_ONLY,
+            policy: ExistingWorkPolicy =
+                if (network == Network.WIFI_ONLY) ExistingWorkPolicy.KEEP
+                else ExistingWorkPolicy.REPLACE,
+        ) {
             workManager.enqueueUniqueWork(
                 uniqueWorkName(modelId),
-                if (network == Network.WIFI_ONLY) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE,
+                policy,
                 OneTimeWorkRequestBuilder<EmbeddingsDownloadWorker>()
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(network.type).build())
-                    .setInputData(workDataOf(KEY_MODEL_ID to modelId))
+                    .setInputData(workDataOf(KEY_MODEL_ID to modelId, KEY_NETWORK to network.name))
                     .addTag(RankWorker.INSIGHTS_WORK_TAG)
                     .build(),
             )
