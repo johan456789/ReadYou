@@ -244,8 +244,13 @@ constructor(
                 )
             }
 
+        // The overall top slice plus each feed's best article: admission picks one
+        // per feed from the refined set, so every feed must have a refined entry.
+        val byScore = provisional.sortedByDescending { it.rank.score }
         val refineIds =
-            provisional.sortedByDescending { it.rank.score }.take(REFINE_COUNT).map { it.meta.id }
+            (byScore.take(REFINE_COUNT) + byScore.distinctBy { it.meta.feedId })
+                .map { it.meta.id }
+                .distinct()
         val refinedIds = refineIds.toSet()
         val refinedExpected = HashMap<String, Long>()
         for (chunk in refineIds.chunked(REFINE_CHUNK)) {
