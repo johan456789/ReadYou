@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -295,16 +296,25 @@ fun ReaderImageViewer(
                             drawSlice(currentSnapshot, currentSlice.applyTo(fit))
                         }
                     }
-                    // ContentScale.Inside + center draws the full image at the
-                    // same fitted rect the fly-in computed, so the swap is
-                    // pixel-aligned: sharpness changes, framing does not.
+                    // Drawn at the same fitted rect the fly-in computed and the
+                    // zoomable was told about, so the swap is pixel-aligned:
+                    // sharpness changes, framing does not. Plain
+                    // ContentScale.Inside would size it from the decoded
+                    // bitmap instead, which differs from contentSize whenever
+                    // the DOM's naturalSize is density-corrected (srcset):
+                    // the zoomable's base zoom then blew the photo up into a
+                    // cropped close-up the moment it loaded.
+                    val imageScale =
+                        remember(contentSize) {
+                            contentSize?.let { FittedContentScale(it) } ?: ContentScale.Inside
+                        }
                     Image(
                         painter = painter,
                         contentDescription = imageData.altText,
                         modifier =
                             Modifier.fillMaxSize().graphicsLayer { alpha = revealAlpha.value },
                         alignment = Alignment.Center,
-                        contentScale = ContentScale.Inside,
+                        contentScale = imageScale,
                     )
                 }
             }
@@ -552,6 +562,17 @@ private fun fittedRect(content: Size, bounds: Size, allowUpscale: Boolean = fals
     val left = (bounds.width - width) / 2f
     val top = (bounds.height - height) / 2f
     return Rect(left, top, left + width, top + height)
+}
+
+/** Scales whatever the painter decoded to exactly [fittedRect] of [content],
+ *  the size the zoomable's content location assumes, regardless of the
+ *  bitmap's own pixel size. */
+private class FittedContentScale(private val content: Size) : ContentScale {
+    override fun computeScaleFactor(srcSize: Size, dstSize: Size): ScaleFactor {
+        if (srcSize.width <= 0f || srcSize.height <= 0f) return ScaleFactor(1f, 1f)
+        val fit = fittedRect(content, dstSize)
+        return ScaleFactor(fit.width / srcSize.width, fit.height / srcSize.height)
+    }
 }
 
 private fun lerpRect(start: Rect, stop: Rect, fraction: Float): Rect =
