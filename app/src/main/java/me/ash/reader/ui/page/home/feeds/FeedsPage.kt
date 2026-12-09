@@ -1,5 +1,6 @@
 package me.ash.reader.ui.page.home.feeds
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -195,7 +196,11 @@ fun FeedsPage(
         rememberModalBottomSheetState(initialValue = ModalBottomSheetValue.Hidden, skipHalfExpanded = true)
     val feedDrawerState = rememberModalBottomSheetState(initialValue = ModalBottomSheetValue.Hidden, skipHalfExpanded = true)
 
-    BackHandler(true) { context.findActivity()?.moveTaskToBack(false) }
+    // Android 12+ already moves a root launcher activity to the back instead of finishing it,
+    // and leaving back unhandled there lets the system play the predictive back-to-home animation.
+    BackHandler(Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        context.findActivity()?.moveTaskToBack(false)
+    }
 
     // Keep the scrollbar thumb above the floating filter bar so it never
     // slides underneath it (which would read as shrinking at the list end).

@@ -1,5 +1,8 @@
 package me.ash.reader.ui.page.nav3
 
+import androidx.compose.runtime.remember
+import androidx.navigation3.runtime.NavEntryDecorator
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.togetherWith
@@ -73,6 +76,18 @@ fun AppEntry(
         if (backStack.size == 1) backStack[0] = Route.Feeds else backStack.removeLastOrNull()
     }
 
+    // The app opts into predictive back only for the system back-to-home animation. NavDisplay
+    // would otherwise scrub its pop transition with the gesture; this plain BackHandler sits
+    // above it in every entry (and below the pages' own handlers), so in-app back stays
+    // non-predictive and the regular popTransitionSpec plays on release.
+    val nonPredictiveBackDecorator =
+        remember(backStack) {
+            NavEntryDecorator<NavKey> { entry ->
+                BackHandler(enabled = backStack.size > 1) { onBack() }
+                entry.Content()
+            }
+        }
+
     val scaffoldDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfo())
 
     val navigator =
@@ -106,6 +121,7 @@ fun AppEntry(
                 listOf(
                     rememberSaveableStateHolderNavEntryDecorator(),
                     rememberViewModelStoreNavEntryDecorator(),
+                    nonPredictiveBackDecorator,
                 ),
             transitionSpec = {
                 materialSharedAxisXIn(
@@ -193,7 +209,7 @@ fun AppEntry(
                     //                    }
                     Route.Startup -> {
                         NavEntry(key) {
-                            StartupPage(onNavigateToFeeds = { backStack.add(Route.Feeds) })
+                            StartupPage(onNavigateToFeeds = { backStack[backStack.lastIndex] = Route.Feeds })
                         }
                     }
                     Route.Settings ->
