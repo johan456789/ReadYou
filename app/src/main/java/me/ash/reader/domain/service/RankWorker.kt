@@ -244,13 +244,13 @@ constructor(
                 )
             }
 
-        // The overall top slice plus each feed's best article: admission picks one
-        // per feed from the refined set, so every feed must have a refined entry.
+        // The overall top slice plus each feed's top few: admission picks one per
+        // feed from the refined set, so every feed needs refined entries, and more
+        // than one in case the length-only estimate misorders a feed's articles.
         val byScore = provisional.sortedByDescending { it.rank.score }
-        val refineIds =
-            (byScore.take(REFINE_COUNT) + byScore.distinctBy { it.meta.feedId })
-                .map { it.meta.id }
-                .distinct()
+        val perFeedTop =
+            byScore.groupBy { it.meta.feedId }.values.flatMap { it.take(REFINE_PER_FEED) }
+        val refineIds = (byScore.take(REFINE_COUNT) + perFeedTop).map { it.meta.id }.distinct()
         val refinedIds = refineIds.toSet()
         val refinedExpected = HashMap<String, Long>()
         for (chunk in refineIds.chunked(REFINE_CHUNK)) {
@@ -412,6 +412,7 @@ constructor(
         private const val SCAN_CHUNK = 500
         private const val MAX_SCAN = 5_000
         private const val REFINE_COUNT = 200
+        private const val REFINE_PER_FEED = 3
         private const val REFINE_CHUNK = 50
         private const val EVENT_RETENTION_MS = 180L * 86_400_000L
 
