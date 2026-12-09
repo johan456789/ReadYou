@@ -34,8 +34,8 @@ import kotlinx.coroutines.flow.first
 
 /**
  * Materializes the For You set: recomputes decayed feed priors from the event
- * log, scores unread articles, applies the admission policy (quota + per-feed
- * cap + exploration slot), and upserts [ArticleRank] rows. Runs chained after
+ * log, scores unread articles, applies the admission policy (best article
+ * per feed), and upserts [ArticleRank] rows. Runs chained after
  * every sync and after every finished session.
  *
  * Serving falls back to Tier 0 heuristic weights (documented constants in the
@@ -169,22 +169,22 @@ constructor(
             // content-based ones and would let markup-heavy rows outrank real ones.
             // Use sim-blended scores for admission: similarity can reorder the
             // refined set, so admission must see the final ranking, not pre-blend.
-            val decision =
+            val admittedIds =
                 if (simByArticle != null) {
                     admit(refined.map { c ->
                         val sim = simByArticle[c.meta.id]
                         if (sim != null) c.copy(rank = c.rank.copy(score = c.rank.score * (0.5f + 0.5f * sim))) else c
-                    }, priorByFeed)
+                    })
                 } else {
-                    admit(refined, priorByFeed)
+                    admit(refined)
                 }
 
             insightsDao.replaceRanks(
                 accountId,
                 all.map {
                     it.rank.copy(
-                        admitted = it.meta.id in decision.admittedIds || it.meta.id in decision.explorationIds,
-                        exploration = it.meta.id in decision.explorationIds,
+                        admitted = it.meta.id in admittedIds,
+                        exploration = false,
                     )
                 }
             )
@@ -244,8 +244,13 @@ constructor(
                 )
             }
 
-        val refineIds =
-            provisional.sortedByDescending { it.rank.score }.take(REFINE_COUNT).map { it.meta.id }
+        // The overall top slice plus each feed's top few: admission picks one per
+        // feed from the refined set, so every feed needs refined entries, and more
+        // than one in case the length-only estimate misorders a feed's articles.
+        val byScore = provisional.sortedByDescending { it.rank.score }
+        val perFeedTop =
+            byScore.groupBy { it.meta.feedId }.values.flatMap { it.take(REFINE_PER_FEED) }
+        val refineIds = (byScore.take(REFINE_COUNT) + perFeedTop).map { it.meta.id }.distinct()
         val refinedIds = refineIds.toSet()
         val refinedExpected = HashMap<String, Long>()
         for (chunk in refineIds.chunked(REFINE_CHUNK)) {
@@ -374,29 +379,11 @@ constructor(
 
     //region Admission policy
 
-    /**
-     * Top-score selection under a daily quota and a per-feed cap, plus one
-     * exploration slot chosen by Thompson-style sampling on each feed's
-     * posterior (uncertainty shrinks with exposure) so quiet feeds still get
-     * surfaced. The exploration slot is quota-exempt by design: without it,
-     * long-tail content would never earn the engagement data it needs.
-     *
-     * Pure and dependency-free so the quota/cap/exploration contract is unit
-     * testable ([RankAdmission] holds the logic; this delegates).
-     */
-    private fun admit(candidates: List<Candidate>, priorByFeed: Map<String, FeedPrior>): Admission {
-        val decision =
-            RankAdmission.admit(
-                candidates.map { RankAdmission.Entry(it.meta.id, it.meta.feedId, it.meta.date, it.rank.score) },
-                priorByFeed.mapValues { (_, p) -> p.decayedImpressions to p.decayedOpens },
-            )
-        return Admission(decision.admittedIds, decision.explorationIds)
-    }
-
-    private data class Admission(
-        val admittedIds: Set<String>,
-        val explorationIds: Set<String>,
-    )
+    /** Best article per feed, no overall limit (see [RankAdmission]). */
+    private fun admit(candidates: List<Candidate>): Set<String> =
+        RankAdmission.admit(
+            candidates.map { RankAdmission.Entry(it.meta.id, it.meta.feedId, it.meta.date, it.rank.score) }
+        )
 
     //endregion
 
@@ -425,6 +412,7 @@ constructor(
         private const val SCAN_CHUNK = 500
         private const val MAX_SCAN = 5_000
         private const val REFINE_COUNT = 200
+        private const val REFINE_PER_FEED = 3
         private const val REFINE_CHUNK = 50
         private const val EVENT_RETENTION_MS = 180L * 86_400_000L
 
