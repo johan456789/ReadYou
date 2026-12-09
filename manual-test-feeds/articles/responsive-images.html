@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Responsive images article</title></head>
+<body>
+<article>
+<h1>Responsive images article</h1>
+<p>Responsive images report a density-corrected <code>naturalWidth</code> (CSS pixels), not the file's pixel size. Tap each image: the viewer must open fitted to the screen and stay fitted when the full image finishes loading, never jump to a zoomed-in crop.</p>
+<h2>1. srcset with width descriptors</h2>
+<p>The browser picks the 1200w file for a full-width slot, so <code>naturalWidth</code> is the slot width (~400), while the file is 1200px wide.</p>
+<p><img src="https://picsum.photos/id/1015/400/267.jpg" srcset="https://picsum.photos/id/1015/400/267.jpg 400w, https://picsum.photos/id/1015/1200/800.jpg 1200w" sizes="100vw" alt="srcset w descriptors"></p>
+<h2>2. srcset with a density descriptor</h2>
+<p>A 3x file: <code>naturalWidth</code> is a third of the file's width.</p>
+<figure><img src="https://picsum.photos/id/1016/1200/800.jpg" srcset="https://picsum.photos/id/1016/1200/800.jpg 3x" alt="srcset 3x"><figcaption>Caption on a 3x image</figcaption></figure>
+<h2>3. Plain image (control)</h2>
+<p><img src="https://picsum.photos/id/1018/1200/800.jpg" alt="Plain control"></p>
+<p>End of article.</p>
+</article>
+</body>
+</html>
