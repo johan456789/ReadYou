@@ -1,6 +1,6 @@
 # Manual test feeds
 
-Local fixture feed for manually testing the reader on the emulator. Nine articles:
+Local fixture feed for manually testing the reader on the emulator. Ten articles:
 
 | Article | File | Exercises |
 |---|---|---|
@@ -13,6 +13,7 @@ Local fixture feed for manually testing the reader on the emulator. Nine article
 | Footnote article | `articles/footnotes.html` | Footnote ref/back-link taps (anchor scroll) |
 | Wide table and code | `articles/table-code.html` | Horizontal table/code scroll must keep working |
 | Image links article | `articles/image-links.html` | Tap and long-press on plain / linked-to-image / linked-to-page images |
+| Responsive images article | `articles/responsive-images.html` | `srcset` images: the viewer must stay fitted when the full image loads |
 
 ## Use it
 
