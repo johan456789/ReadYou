@@ -22,17 +22,11 @@ constructor(
     private val accountService: AccountService,
 ) {
     private val cacheDir = context.cacheDir.resolve("readability")
-    private val md = MessageDigest.getInstance("SHA-256")
 
     private val currentCacheDir: File
         get() = cacheDir.resolve(accountService.getCurrentAccountId().toString())
 
-    @OptIn(ExperimentalStdlibApi::class)
-    private fun getFileNameFor(articleId: String): String {
-        val bytes = articleId.toByteArray()
-        val digest = md.digest(bytes)
-        return digest.toHexString() + ".html"
-    }
+    private fun getFileNameFor(articleId: String): String = readerCacheFileName(articleId)
 
     private suspend fun writeContentToCache(content: String, articleId: String): Boolean {
         return withContext(ioDispatcher) {
@@ -119,3 +113,12 @@ constructor(
         }
     }
 }
+
+/**
+ * Cache file name for [articleId]. Uses a fresh [MessageDigest] per call:
+ * instances are not thread-safe, and a shared one hashed concurrently can
+ * return another article's digest, cross-wiring cached article bodies.
+ */
+@OptIn(ExperimentalStdlibApi::class)
+internal fun readerCacheFileName(articleId: String): String =
+    MessageDigest.getInstance("SHA-256").digest(articleId.toByteArray()).toHexString() + ".html"
